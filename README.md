@@ -35,6 +35,19 @@ install, no API keys.
   and a **fullscreen button** for leaving it open on a second screen
 - Minimal white-card design with red/green accents; responsive on mobile
   and desktop
+- **Full chart view (📈 Chart on any card)** — DegenView-style candlesticks
+  from biquote OHLC (verified intervals **1m / 5m / 15m / 30m / 1h / 4h /
+  1D**), crosshair with OHLC + tick-volume readout, last-price line, and
+  toggleable **EMA 20/50, SMA 50/200, RSI(14), MACD and tick-volume** panes.
+  Symbol search inside the chart (press `/`, Esc closes), custom symbols
+  validated live, and a horizontal-line drawing tool persisted per symbol.
+  INR pairs chart as a labelled daily-reference line (no intraday candles).
+  Our own vanilla-JS/canvas implementation — no code copied from DegenView.
+- **DegenView companion panel** — links to the free, open-source (GPL-3.0)
+  DegenView desktop charting app (download, website, docs, repo), a
+  copy-my-watchlist button for rebuilding your list there, and a note on its
+  optional local MCP server. This page is the anywhere snapshot; DegenView
+  is the full charting desk on your own machine.
 
 ## Live on GitHub Pages (no server needed)
 
