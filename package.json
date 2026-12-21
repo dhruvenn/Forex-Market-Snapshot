@@ -1,0 +1,1 @@
+{"description":"Live market snapshot dashboard — gold, Nasdaq, Bitcoin, USD/INR and more. Zero-dependency Node server + single-file frontend.","engines":{"node":">=18"},"license":"MIT","main":"server.js","name":"market-snapshot-live","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
