@@ -1,0 +1,17 @@
+# Dependencies (this project has none, but keep it safe)
+node_modules/
+
+# Local environment — never commit real env files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
