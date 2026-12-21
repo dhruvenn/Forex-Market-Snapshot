@@ -98,6 +98,40 @@
     font-size:14px;font-weight:600;box-shadow:var(--shadow);text-align:center}
   .badge.ref{background:rgba(245,158,11,.15);color:#b45309}
   html[data-theme="dark"] .badge.ref{color:#fbbf24}
+
+  /* ---- chart module (DegenView-style, our own implementation) ---- */
+  .chart-btn{font-size:12px;padding:5px 12px}
+  .companion{margin-top:20px;background:var(--card);border:1px solid var(--border);
+    border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+  .companion h2{margin:0 0 8px;font-size:17px}
+  .companion p{color:var(--muted);font-size:13px;line-height:1.6;margin:6px 0}
+  .companion .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .companion a.btn{display:inline-block;border:1px solid var(--border);border-radius:999px;
+    padding:8px 14px;font-size:13px;font-weight:600;color:var(--text);text-decoration:none;background:var(--card)}
+  .companion a.btn:hover{opacity:.85}
+  .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;display:none;
+    align-items:center;justify-content:center;padding:14px}
+  .modal-back.open{display:flex}
+  .modal{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:20px;
+    width:min(1080px,100%);max-height:94vh;overflow:auto;padding:16px;box-shadow:var(--shadow)}
+  .modal-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .modal-head h2{margin:0;font-size:20px}
+  .modal-head .ohlc{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .chart-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .chart-tools .seg button{padding:6px 11px;font-size:12px}
+  .tog{font-size:12px;padding:6px 11px}
+  .tog.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+  #bigChart{width:100%;height:520px;display:block;touch-action:none;cursor:crosshair}
+  @media (max-width:640px){#bigChart{height:420px}}
+  .chart-status{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
+  .search-wrap{position:relative}
+  .search-results{position:absolute;top:calc(100% + 6px);left:0;z-index:5;background:var(--card);
+    border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);min-width:240px;
+    max-height:260px;overflow:auto;display:none}
+  .search-results.open{display:block}
+  .search-results button{display:block;width:100%;text-align:left;border:0;border-radius:0;
+    padding:9px 12px;font-weight:500}
+  .search-results button:hover{background:var(--bg);opacity:1}
   footer{margin-top:32px;color:var(--muted);font-size:12px;line-height:1.6;text-align:center}
 </style>
 </head>
@@ -141,11 +175,65 @@
     Your watchlist is empty.<br>Tap <strong>＋ Add pair</strong> to add XAU/USD, BTC/USD and more.
   </div>
 
+
+  <section class="companion" aria-label="DegenView companion">
+    <h2>📈 Chart like a pro with DegenView</h2>
+    <p><strong>DegenView</strong> is a free, open-source (GPL-3.0) desktop charting app — a TradingView
+      alternative with candlestick charts, drawing tools, indicators and Pine Script v6 running on your
+      own machine. No account, no subscription. This page gives you the live snapshot anywhere;
+      DegenView on your Mac gives you the full charting desk. They complement each other — DegenView
+      even uses the same biquote feed for forex, metals and indices.</p>
+    <p>Tip: copy your watchlist below, then search those symbols in DegenView (⌘K) to rebuild it there.
+      DegenView also has an optional local MCP server (<em>Settings → MCP Server</em>, off by default,
+      local only) that lets an AI assistant read and drive your charts with your permission.</p>
+    <div class="links">
+      <a class="btn" href="https://github.com/degenview/degenview/releases" target="_blank" rel="noopener">⬇ Download DegenView</a>
+      <a class="btn" href="https://degenview.app" target="_blank" rel="noopener">degenview.app</a>
+      <a class="btn" href="https://docs.degenview.app" target="_blank" rel="noopener">Docs</a>
+      <a class="btn" href="https://github.com/degenview/degenview" target="_blank" rel="noopener">GitHub repo</a>
+      <button id="copyWatchlistBtn" title="Copy your current symbols as text">📋 Copy my watchlist</button>
+    </div>
+    <p class="hint" id="copyWatchlistHint">Homebrew on Mac: <code>brew install --cask degenview/degenview/degenview</code></p>
+  </section>
+
   <footer>
     Indicative CFD prices via biquote.io, fetched directly by your browser every 5 seconds while this tab is visible.
     USD/INR and other INR pairs show a <strong>daily reference rate</strong> (open.er-api.com / Frankfurter), not a live tick.
     Alerts fire only while this page is open. Not financial advice.
   </footer>
+</div>
+
+<div class="modal-back" id="chartModalBack" role="dialog" aria-modal="true" aria-label="Chart">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="chartTitle">Chart</h2>
+      <span class="ohlc" id="chartOhlc"></span>
+      <span class="spacer"></span>
+      <div class="search-wrap">
+        <input id="chartSearch" placeholder="Search symbol…  ( / )" autocomplete="off" style="width:210px">
+        <div class="search-results" id="chartSearchResults"></div>
+      </div>
+      <button id="chartClose" title="Close (Esc)">✕ Close</button>
+    </div>
+    <div class="chart-tools">
+      <div class="seg" id="tfSeg" role="group" aria-label="Timeframe">
+        <button data-tf="1m">1m</button><button data-tf="5m">5m</button>
+        <button data-tf="15m" class="active">15m</button><button data-tf="30m">30m</button>
+        <button data-tf="1h">1h</button><button data-tf="4h">4h</button><button data-tf="1d">1D</button>
+      </div>
+      <button class="tog on" data-ind="ema20">EMA 20</button>
+      <button class="tog on" data-ind="ema50">EMA 50</button>
+      <button class="tog" data-ind="sma50">SMA 50</button>
+      <button class="tog" data-ind="sma200">SMA 200</button>
+      <button class="tog on" data-ind="rsi">RSI</button>
+      <button class="tog" data-ind="macd">MACD</button>
+      <button class="tog on" data-ind="vol">Tick volume</button>
+      <button class="tog" id="hlineBtn" title="Then click on the chart to place a horizontal line">— H-Line</button>
+      <button class="tog" id="hlineClear">Clear lines</button>
+    </div>
+    <canvas id="bigChart"></canvas>
+    <div class="chart-status" id="chartStatus">Loading…</div>
+  </div>
 </div>
 <div id="toasts" aria-live="polite"></div>
 
@@ -551,7 +639,8 @@ function cardHtml(symbol) {
       '<button type="submit" class="primary">Set alert</button>' +
     '</form>' +
     '<div class="card-foot"><span>Data: ' + dataTime + '</span><span>' + spreadNote + '</span>' +
-      '<button class="icon-btn" data-act="alert" data-symbol="' + esc(symbol) + '">🔔 Alert</button></div>' +
+      '<span><button class="chart-btn" data-act="chart" data-symbol="' + esc(symbol) + '">📈 Chart</button> ' +
+      '<button class="icon-btn" data-act="alert" data-symbol="' + esc(symbol) + '">🔔 Alert</button></span></div>' +
   '</article>';
 }
 
@@ -691,6 +780,8 @@ $('grid').addEventListener('click', (e) => {
       persistWatchlist();
       render();
     }
+  } else if (act === 'chart') {
+    openChart(symbol);
   } else if (act === 'alert') {
     const form = document.querySelector('form[data-alert-form="' + CSS.escape(symbol) + '"]');
     if (form) {
@@ -756,6 +847,7 @@ $('themeBtn').addEventListener('click', () => {
   $('themeBtn').textContent = next === 'dark' ? '☀️' : '🌙';
   save(STORE + 'theme', next);
   render();
+  if ($('chartModalBack').classList.contains('open')) drawBigChart();
 });
 
 $('fsBtn').addEventListener('click', () => {
@@ -764,6 +856,372 @@ $('fsBtn').addEventListener('click', () => {
 });
 
 window.addEventListener('resize', () => render());
+
+
+/* ---------------- chart module (own implementation, DegenView-style) ----------------
+   Candles: biquote OHLC. Verified live 2026-12-21: intervals 1m,5m,15m,30m,1h,4h,1d
+   (1w is rejected by the API). Bars: openTime, open, high, low, close, volume (0),
+   tickVolume (real), isOpen. Newest first. INR pairs: Frankfurter daily line. */
+const TF_LIMIT = { '1m': 300, '5m': 300, '15m': 300, '30m': 300, '1h': 300, '4h': 300, '1d': 365 };
+let chartState = { symbol: null, tf: load(STORE + 'chartTf', '15m'), bars: [], hover: -1,
+  ind: load(STORE + 'chartInd', { ema20: true, ema50: true, sma50: false, sma200: false, rsi: true, macd: false, vol: true }),
+  hlineMode: false, loading: false, error: null, fetchedMs: null, isLine: false };
+
+function emaSeries(vals, n) {
+  const k = 2 / (n + 1); const out = new Array(vals.length).fill(null);
+  let prev = null;
+  vals.forEach((v, i) => { prev = prev === null ? v : v * k + prev * (1 - k); if (i >= n - 1) out[i] = prev; });
+  return out;
+}
+function smaSeries(vals, n) {
+  const out = new Array(vals.length).fill(null); let sum = 0;
+  vals.forEach((v, i) => { sum += v; if (i >= n) sum -= vals[i - n]; if (i >= n - 1) out[i] = sum / n; });
+  return out;
+}
+function rsiSeries(vals, n) {
+  const out = new Array(vals.length).fill(null);
+  let gain = 0, loss = 0;
+  for (let i = 1; i < vals.length; i++) {
+    const d = vals[i] - vals[i - 1];
+    if (i <= n) { gain += Math.max(d, 0) / n; loss += Math.max(-d, 0) / n; }
+    else { gain = (gain * (n - 1) + Math.max(d, 0)) / n; loss = (loss * (n - 1) + Math.max(-d, 0)) / n; }
+    if (i >= n) out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+  }
+  return out;
+}
+function macdSeries(vals) {
+  const fast = emaSeries(vals, 12), slow = emaSeries(vals, 26);
+  const line = vals.map((_, i) => (fast[i] !== null && slow[i] !== null) ? fast[i] - slow[i] : null);
+  const clean = line.map((v) => v === null ? 0 : v);
+  const sig = emaSeries(clean, 9).map((v, i) => line[i] === null ? null : v);
+  const hist = line.map((v, i) => (v !== null && sig[i] !== null) ? v - sig[i] : null);
+  return { line, sig, hist };
+}
+
+async function fetchCandles(symbol, tf) {
+  if (isInrPair(symbol)) {
+    const [base, quote] = symbol.split('/');
+    const from = quote === 'INR' ? base : 'INR';
+    const to = quote === 'INR' ? 'INR' : quote;
+    const end = new Date(), start = new Date(Date.now() - 365 * 86400000);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const body = await getJson('https://api.frankfurter.dev/v1/' + iso(start) + '..' + iso(end) +
+      '?from=' + from + '&to=' + to);
+    const bars = Object.entries(body.rates || {})
+      .map(([date, r]) => ({ t: Date.parse(date + 'T00:00:00Z'), o: r[to], h: r[to], l: r[to], c: r[to], v: 0 }))
+      .filter((b) => Number.isFinite(b.c)).sort((a, b) => a.t - b.t);
+    return { bars, isLine: true, note: 'Daily reference line (Frankfurter) — intraday candles are not available for INR pairs.' };
+  }
+  const feed = feedSymbol(symbol);
+  const body = await getJson('https://biquote.io/api/' + encodeURIComponent(feed) +
+    '/ohlc?interval=' + tf + '&limit=' + TF_LIMIT[tf]);
+  const bars = (body.bars || []).slice().reverse()
+    .map((b) => ({ t: Date.parse(b.openTime), o: b.open, h: b.high, l: b.low, c: b.close, v: b.tickVolume || 0 }))
+    .filter((b) => [b.t, b.o, b.h, b.l, b.c].every(Number.isFinite));
+  if (!bars.length) throw new Error('No candles returned for ' + feed);
+  return { bars, isLine: false, note: 'Candles via biquote.io · ' + feed + ' · ' + tf + ' · tick volume (exchange volume not provided).' };
+}
+
+function hlinesFor(symbol) { return load(STORE + 'hlines.' + symbol, []); }
+
+async function openChart(symbol) {
+  chartState.symbol = symbol;
+  $('chartModalBack').classList.add('open');
+  syncChartTools();
+  await loadChart();
+}
+function closeChart() { $('chartModalBack').classList.remove('open'); }
+async function loadChart() {
+  const { symbol, tf } = chartState;
+  if (!symbol) return;
+  chartState.loading = true; chartState.error = null;
+  $('chartTitle').textContent = symbol + ' · ' + (isInrPair(symbol) ? 'Daily' : tf);
+  $('chartStatus').textContent = 'Loading live candles…';
+  try {
+    const { bars, isLine, note } = await fetchCandles(symbol, tf);
+    if (chartState.symbol !== symbol) return;
+    chartState.bars = bars; chartState.isLine = isLine; chartState.note = note;
+    chartState.fetchedMs = Date.now(); chartState.hover = bars.length - 1;
+    $('chartStatus').textContent = note + ' Fetched ' + istTime(chartState.fetchedMs, true) +
+      ' IST · last bar ' + istTime(bars[bars.length - 1].t, true) + ' IST.' +
+      (chartState.hlineMode ? ' Click the chart to place a horizontal line.' : '');
+  } catch (err) {
+    chartState.error = err.message; chartState.bars = [];
+    $('chartStatus').textContent = '⚠ Could not load chart: ' + err.message + ' — check connection and retry.';
+  } finally {
+    chartState.loading = false;
+    drawBigChart();
+  }
+}
+function syncChartTools() {
+  for (const b of $('tfSeg').querySelectorAll('button')) b.classList.toggle('active', b.dataset.tf === chartState.tf);
+  for (const b of document.querySelectorAll('button[data-ind]')) b.classList.toggle('on', !!chartState.ind[b.dataset.ind]);
+  $('hlineBtn').classList.toggle('on', chartState.hlineMode);
+}
+
+function drawBigChart() {
+  const canvas = $('bigChart');
+  const bars = chartState.bars;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (!W || !H) return;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const C = { grid: dark ? '#262b36' : '#e5e7eb', text: dark ? '#9aa3b2' : '#6b7280',
+    up: dark ? '#34d399' : '#0a9d58', down: dark ? '#f87171' : '#d93025' };
+  ctx.clearRect(0, 0, W, H);
+  if (!bars.length) {
+    ctx.fillStyle = C.text; ctx.font = '14px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(chartState.loading ? 'Loading…' : (chartState.error || 'No data'), W / 2, H / 2);
+    $('chartOhlc').textContent = '';
+    return;
+  }
+  const closes = bars.map((b) => b.c);
+  const ind = chartState.ind;
+  const panes = [{ key: 'price', frac: 0.62 }];
+  if (ind.vol && !chartState.isLine) panes.push({ key: 'vol', frac: 0.10 });
+  if (ind.rsi) panes.push({ key: 'rsi', frac: 0.14 });
+  if (ind.macd) panes.push({ key: 'macd', frac: 0.14 });
+  const totalFrac = panes.reduce((a, p) => a + p.frac, 0);
+  panes.forEach((p) => p.frac /= totalFrac);
+
+  const axisW = 64, left = 6, plotW = W - left - axisW;
+  const step = plotW / bars.length;
+  const bw = Math.max(1, Math.min(14, step * 0.65));
+  const x = (i) => left + step * (i + 0.5);
+  let yTop = 8;
+  const geom = {};
+  for (const p of panes) { p.y0 = yTop; p.h = (H - 34) * p.frac - 6; yTop += (H - 34) * p.frac; geom[p.key] = p; }
+
+  // price scale
+  let lo = Math.min(...bars.map((b) => b.l)), hi = Math.max(...bars.map((b) => b.h));
+  const lines = hlinesFor(chartState.symbol);
+  lines.forEach((v) => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+  const pad = (hi - lo) * 0.07 || hi * 0.001 || 1; lo -= pad; hi += pad;
+  const P = geom.price;
+  const yP = (v) => P.y0 + P.h - ((v - lo) / (hi - lo)) * P.h;
+
+  ctx.font = '10px -apple-system, sans-serif';
+  // grid + price axis
+  ctx.textAlign = 'left';
+  for (let g = 0; g <= 4; g++) {
+    const v = lo + (hi - lo) * g / 4, y = yP(v);
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke();
+    ctx.fillStyle = C.text; ctx.fillText(fmt(chartState.symbol, v), left + plotW + 6, y + 3);
+  }
+  // time axis (5 labels, IST)
+  ctx.textAlign = 'center';
+  for (let g = 0; g <= 4; g++) {
+    const i = Math.min(bars.length - 1, Math.floor(g * (bars.length - 1) / 4));
+    ctx.fillStyle = C.text;
+    ctx.fillText(new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short',
+      hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(bars[i].t)), x(i), H - 8);
+  }
+  // candles or line
+  if (chartState.isLine) {
+    ctx.beginPath();
+    bars.forEach((b, i) => i === 0 ? ctx.moveTo(x(i), yP(b.c)) : ctx.lineTo(x(i), yP(b.c)));
+    ctx.strokeStyle = C.up; ctx.lineWidth = 2; ctx.stroke();
+  } else {
+    bars.forEach((b, i) => {
+      const up = b.c >= b.o, col = up ? C.up : C.down;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x(i), yP(b.h)); ctx.lineTo(x(i), yP(b.l)); ctx.stroke();
+      const yO = yP(b.o), yC = yP(b.c);
+      ctx.fillRect(x(i) - bw / 2, Math.min(yO, yC), bw, Math.max(1, Math.abs(yC - yO)));
+    });
+  }
+  // overlays
+  const overlays = [
+    ['ema20', () => emaSeries(closes, 20), '#f59e0b'],
+    ['ema50', () => emaSeries(closes, 50), '#3b82f6'],
+    ['sma50', () => smaSeries(closes, 50), '#a855f7'],
+    ['sma200', () => smaSeries(closes, 200), '#ec4899'],
+  ];
+  for (const [key, fn, col] of overlays) {
+    if (!ind[key]) continue;
+    const srs = fn();
+    ctx.beginPath(); let started = false;
+    srs.forEach((v, i) => { if (v === null) return;
+      if (!started) { ctx.moveTo(x(i), yP(v)); started = true; } else ctx.lineTo(x(i), yP(v)); });
+    ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  // h-lines
+  ctx.setLineDash([6, 4]);
+  lines.forEach((v) => {
+    ctx.strokeStyle = '#f59e0b'; ctx.beginPath();
+    ctx.moveTo(left, yP(v)); ctx.lineTo(left + plotW, yP(v)); ctx.stroke();
+    ctx.fillStyle = '#f59e0b'; ctx.textAlign = 'left';
+    ctx.fillText(fmt(chartState.symbol, v), left + 4, yP(v) - 4);
+  });
+  ctx.setLineDash([]);
+  // last price line + label
+  const last = bars[bars.length - 1];
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = last.c >= last.o ? C.up : C.down;
+  ctx.beginPath(); ctx.moveTo(left, yP(last.c)); ctx.lineTo(left + plotW, yP(last.c)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = last.c >= last.o ? C.up : C.down;
+  ctx.fillRect(left + plotW + 2, yP(last.c) - 9, axisW - 4, 18);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+  ctx.fillText(fmt(chartState.symbol, last.c), left + plotW + 6, yP(last.c) + 3);
+
+  // volume pane
+  if (geom.vol) {
+    const V = geom.vol, vmax = Math.max(...bars.map((b) => b.v), 1);
+    bars.forEach((b, i) => {
+      ctx.fillStyle = b.c >= b.o ? C.up : C.down; ctx.globalAlpha = 0.55;
+      const h = (b.v / vmax) * V.h;
+      ctx.fillRect(x(i) - bw / 2, V.y0 + V.h - h, bw, h);
+    });
+    ctx.globalAlpha = 1; ctx.fillStyle = C.text; ctx.textAlign = 'left';
+    ctx.fillText('Tick vol', left + 2, V.y0 + 10);
+  }
+  // RSI pane
+  if (geom.rsi) {
+    const R = geom.rsi, srs = rsiSeries(closes, 14);
+    const yR = (v) => R.y0 + R.h - (v / 100) * R.h;
+    [30, 70].forEach((v) => { ctx.strokeStyle = C.grid; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(left, yR(v)); ctx.lineTo(left + plotW, yR(v)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.text; ctx.textAlign = 'left'; ctx.fillText(String(v), left + plotW + 6, yR(v) + 3); });
+    ctx.beginPath(); let st = false;
+    srs.forEach((v, i) => { if (v === null) return;
+      if (!st) { ctx.moveTo(x(i), yR(v)); st = true; } else ctx.lineTo(x(i), yR(v)); });
+    ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 1.4; ctx.stroke();
+    const lv = srs[srs.length - 1];
+    ctx.fillStyle = C.text; ctx.fillText('RSI 14' + (lv !== null ? '  ' + lv.toFixed(1) : ''), left + 2, R.y0 + 10);
+  }
+  // MACD pane
+  if (geom.macd) {
+    const M = geom.macd, { line, sig, hist } = macdSeries(closes);
+    const vals = [...line, ...sig].filter((v) => v !== null);
+    const mMax = Math.max(...vals.map(Math.abs), 1e-9);
+    const yM = (v) => M.y0 + M.h / 2 - (v / mMax) * (M.h / 2 - 4);
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(left, yM(0)); ctx.lineTo(left + plotW, yM(0)); ctx.stroke();
+    hist.forEach((v, i) => { if (v === null) return;
+      ctx.fillStyle = v >= 0 ? C.up : C.down; ctx.globalAlpha = 0.5;
+      ctx.fillRect(x(i) - bw / 2, Math.min(yM(0), yM(v)), bw, Math.abs(yM(v) - yM(0))); });
+    ctx.globalAlpha = 1;
+    [[line, '#3b82f6'], [sig, '#f59e0b']].forEach(([srs, col]) => {
+      ctx.beginPath(); let st = false;
+      srs.forEach((v, i) => { if (v === null) return;
+        if (!st) { ctx.moveTo(x(i), yM(v)); st = true; } else ctx.lineTo(x(i), yM(v)); });
+      ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.stroke();
+    });
+    ctx.fillStyle = C.text; ctx.textAlign = 'left'; ctx.fillText('MACD 12/26/9', left + 2, M.y0 + 10);
+  }
+  // crosshair + readout
+  const hi2 = chartState.hover;
+  if (hi2 >= 0 && hi2 < bars.length) {
+    const b = bars[hi2];
+    ctx.strokeStyle = C.text; ctx.setLineDash([4, 4]); ctx.globalAlpha = 0.6;
+    ctx.beginPath(); ctx.moveTo(x(hi2), P.y0); ctx.lineTo(x(hi2), H - 26); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    const chg = b.o ? ((b.c - b.o) / b.o) * 100 : 0;
+    $('chartOhlc').textContent = istTime(b.t, true) + ' IST · O ' + fmt(chartState.symbol, b.o) +
+      '  H ' + fmt(chartState.symbol, b.h) + '  L ' + fmt(chartState.symbol, b.l) +
+      '  C ' + fmt(chartState.symbol, b.c) + '  (' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%)' +
+      (chartState.isLine ? '' : '  TickVol ' + b.v.toLocaleString('en-IN'));
+  }
+  canvas._geom = { left, plotW, step, lo, hi, P };
+}
+
+function chartPointer(e) {
+  const canvas = $('bigChart'), g = canvas._geom;
+  if (!g || !chartState.bars.length) return;
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  const i = Math.max(0, Math.min(chartState.bars.length - 1, Math.floor((px - g.left) / g.step)));
+  if (e.type === 'click' && chartState.hlineMode) {
+    const price = g.lo + (1 - (py - g.P.y0) / g.P.h) * (g.hi - g.lo);
+    const lines = hlinesFor(chartState.symbol);
+    lines.push(price);
+    save(STORE + 'hlines.' + chartState.symbol, lines);
+    toast('Line placed at ' + fmt(chartState.symbol, price) + ' on ' + chartState.symbol);
+    drawBigChart();
+    return;
+  }
+  chartState.hover = i;
+  drawBigChart();
+}
+$('bigChart').addEventListener('pointermove', chartPointer);
+$('bigChart').addEventListener('click', chartPointer);
+$('chartClose').addEventListener('click', closeChart);
+$('chartModalBack').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeChart(); });
+$('tfSeg').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-tf]');
+  if (!btn) return;
+  chartState.tf = btn.dataset.tf;
+  save(STORE + 'chartTf', chartState.tf);
+  syncChartTools();
+  if (!isInrPair(chartState.symbol)) loadChart();
+  else toast('INR pairs use daily reference history — timeframe does not apply');
+});
+document.querySelectorAll('button[data-ind]').forEach((b) => b.addEventListener('click', () => {
+  chartState.ind[b.dataset.ind] = !chartState.ind[b.dataset.ind];
+  save(STORE + 'chartInd', chartState.ind);
+  syncChartTools(); drawBigChart();
+}));
+$('hlineBtn').addEventListener('click', () => {
+  chartState.hlineMode = !chartState.hlineMode;
+  syncChartTools();
+  toast(chartState.hlineMode ? 'Click on the chart to place a horizontal line' : 'H-Line tool off');
+});
+$('hlineClear').addEventListener('click', () => {
+  save(STORE + 'hlines.' + chartState.symbol, []);
+  drawBigChart(); toast('Lines cleared for ' + chartState.symbol);
+});
+
+/* chart symbol search: catalog + watchlist, custom validated on Enter */
+function renderChartSearch(q) {
+  const box = $('chartSearchResults');
+  const query = q.trim().toUpperCase();
+  const pool = [...new Set([...watchlist, ...CATALOG.map((c) => c.symbol)])];
+  const hits = pool.filter((s) => !query || s.includes(query)).slice(0, 12);
+  box.innerHTML = hits.map((s) => '<button data-chart-symbol="' + esc(s) + '">' + esc(s) +
+    ' <span style="color:var(--muted)">' + esc((catalogEntry(s) || {}).name || '') + '</span></button>').join('') +
+    (query && !hits.includes(normaliseSymbol(q))
+      ? '<button data-chart-symbol="' + esc(normaliseSymbol(q)) + '">Open “' + esc(normaliseSymbol(q)) + '” (validate live)</button>' : '');
+  box.classList.toggle('open', hits.length > 0 || !!query);
+}
+$('chartSearch').addEventListener('input', (e) => renderChartSearch(e.target.value));
+$('chartSearch').addEventListener('focus', (e) => renderChartSearch(e.target.value));
+$('chartSearchResults').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-chart-symbol]');
+  if (!btn) return;
+  const symbol = btn.dataset.chartSymbol;
+  $('chartSearchResults').classList.remove('open');
+  $('chartSearch').value = '';
+  if (!isInrPair(symbol) && !catalogEntry(symbol) && !watchlist.includes(symbol)) {
+    try {
+      const feed = feedSymbol(symbol);
+      const body = await getJson('https://biquote.io/api/latest?symbols=' + encodeURIComponent(feed));
+      if (!body[feed] || !Number.isFinite(body[feed].mid)) throw new Error('No live quote for ' + feed);
+    } catch (err) { toast('Cannot open ' + symbol + ': ' + err.message); return; }
+  }
+  openChart(symbol);
+});
+document.addEventListener('keydown', (e) => {
+  const modalOpen = $('chartModalBack').classList.contains('open');
+  if (e.key === 'Escape' && modalOpen) closeChart();
+  if (e.key === '/' && modalOpen && document.activeElement !== $('chartSearch')) {
+    e.preventDefault(); $('chartSearch').focus();
+  }
+});
+window.addEventListener('resize', () => { if ($('chartModalBack').classList.contains('open')) drawBigChart(); });
+
+/* DegenView companion: copy watchlist */
+$('copyWatchlistBtn').addEventListener('click', async () => {
+  const text = watchlist.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Watchlist copied — paste/search these symbols in DegenView');
+  } catch (_) {
+    $('copyWatchlistHint').textContent = 'Copy manually: ' + watchlist.join(', ');
+  }
+});
 
 /* ---------------- init + polling ---------------- */
 (function init() {
